@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Awaitable, Callable
 
 from models import Finding, ProbeResult, SectionResult
+from probes._aggregate import derive_probe_score_metadata
 
 if TYPE_CHECKING:
     from research.context import ResearchContext
@@ -67,12 +68,30 @@ async def run_probes(
         result = await probe_func(section_result, section_evidence, context, on_progress=_progress if on_probe_event else None)
         section_result.probe_results[result.probe_name] = result.model_dump()
         if on_probe_event:
-            # Find the first verdict that isn't a perfect 1.0 score
+            # Operational judge failures are reported separately from
+            # substantive citation-quality failures.
             first_failure = None
+            first_operational_error = None
             for v in result.verdicts:
-                if v.score < 1.0:
+                if v.verdict == "PARSE_ERROR" and first_operational_error is None:
+                    first_operational_error = {
+                        "verdict": v.verdict,
+                        "score": v.score,
+                        "rationale": v.rationale,
+                    }
+                elif v.score < 1.0 and first_failure is None:
                     first_failure = {"verdict": v.verdict, "score": v.score, "rationale": v.rationale}
-                    break
-            await on_probe_event("probe_metric_complete", {"probe_name": probe_name, "section_title": section_result.section_title, "mean_score": result.mean_score, "first_failure": first_failure})
+            score_metadata = derive_probe_score_metadata(
+                result.verdicts,
+                result.summary,
+            )
+            await on_probe_event("probe_metric_complete", {
+                "probe_name": probe_name,
+                "section_title": section_result.section_title,
+                "mean_score": result.mean_score,
+                "first_failure": first_failure,
+                "first_operational_error": first_operational_error,
+                **score_metadata,
+            })
 
     return section_result

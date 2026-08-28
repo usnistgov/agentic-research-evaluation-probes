@@ -12,7 +12,6 @@ causal escalation, and compound claim partiality.
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Literal
 
@@ -20,6 +19,7 @@ from pydantic import BaseModel
 
 from models import CitationVerdict, Finding, ProbeResult, SectionResult
 from probes import register_probe
+from probes._aggregate import aggregate_probe_scores
 from probes._extract import CitationTriple, extract_citation_triples, find_evidence, mark_sentence_in_context
 from probes._judge import call_judge, gather_with_progress
 from probes._prompts import CITATION_SUFFICIENCY_PROMPT
@@ -126,9 +126,12 @@ async def run_citation_sufficiency_probe(
     triples = extract_citation_triples(section_result.content)
 
     if not triples:
+        mean_score, score_summary = aggregate_probe_scores([])
         return ProbeResult(
             probe_name="citation_sufficiency",
             section_title=section_result.section_title,
+            mean_score=mean_score,
+            summary=score_summary,
         )
 
     verdicts: list[CitationVerdict] = []
@@ -163,8 +166,7 @@ async def run_citation_sufficiency_probe(
         judged = await gather_with_progress(tasks, on_progress)
         verdicts.extend(judged)
 
-    total = len(verdicts)
-    mean_score = sum(v.score for v in verdicts) / total if total else 0.0
+    mean_score, score_summary = aggregate_probe_scores(verdicts)
 
     return ProbeResult(
         probe_name="citation_sufficiency",
@@ -172,12 +174,11 @@ async def run_citation_sufficiency_probe(
         verdicts=verdicts,
         mean_score=mean_score,
         summary={
+            **score_summary,
             "num_fully_sufficient": sum(1 for v in verdicts if v.verdict == "FULLY_SUFFICIENT"),
             "num_minor_overreach": sum(1 for v in verdicts if v.verdict == "MINOR_OVERREACH"),
             "num_significant_overreach": sum(1 for v in verdicts if v.verdict == "SIGNIFICANT_OVERREACH"),
             "num_unsupported_fig_leaf": sum(1 for v in verdicts if v.verdict == "UNSUPPORTED_FIG_LEAF"),
             "num_not_found": sum(1 for v in verdicts if v.verdict == "NOT_FOUND"),
-            "num_parse_error": sum(1 for v in verdicts if v.verdict == "PARSE_ERROR"),
-            "num_citations_checked": total,
         },
     )

@@ -33,7 +33,7 @@ Citation IDs are 1-based integers assigned sequentially by `CitationTracker`. Th
 - `BaseVerdict` -- Base class with `verdict: str`, `score: float`, `rationale: str`. All verdict types inherit from this.
 - `CitationVerdict(BaseVerdict)` -- Adds `citation_id`, `citing_sentence`, `source_chunk_text`, `source_file`, `source_heading`. Used by per-citation probes.
 - `SectionVerdict(BaseVerdict)` -- Adds `details: dict`. Used by per-section probes.
-- `ProbeResult` -- Aggregated result: `probe_name`, `section_title`, `verdicts: list[BaseVerdict]`, `mean_score: float`, `summary: dict` (probe-specific aggregate metrics).
+- `ProbeResult` -- Aggregated result: `probe_name`, `section_title`, `verdicts: list[BaseVerdict]`, `mean_score: float`, and `summary: dict`. `mean_score` is calculated only from scorable verdicts; operational `PARSE_ERROR` records remain in `verdicts` but are excluded. Every probe summary reports `num_citations_checked`, `num_citations_scored`, `num_parse_error`, `score_coverage`, and `score_status` (`complete`, `partial`, `unavailable`, or `not_applicable`) alongside probe-specific metrics. `score_status` describes scoring coverage, not citation quality. For backward compatibility, an entirely unscorable or empty result retains `mean_score=0.0`; consumers must inspect `score_status` before interpreting it.
 
 ## Shared Context (`research/context.py`)
 

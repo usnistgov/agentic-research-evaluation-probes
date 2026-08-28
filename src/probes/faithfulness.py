@@ -7,7 +7,6 @@ the claim made in the citing sentence.
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Literal
 
@@ -15,6 +14,7 @@ from pydantic import BaseModel
 
 from models import CitationVerdict, Finding, ProbeResult, SectionResult
 from probes import register_probe
+from probes._aggregate import aggregate_probe_scores
 from probes._extract import CitationTriple, extract_citation_triples, find_evidence, mark_sentence_in_context
 from probes._judge import call_judge, gather_with_progress
 from probes._prompts import CITATION_FAITHFULNESS_PROMPT
@@ -104,9 +104,12 @@ async def run_citation_faithfulness_probe(
     triples = extract_citation_triples(section_result.content)
 
     if not triples:
+        mean_score, score_summary = aggregate_probe_scores([])
         return ProbeResult(
             probe_name="citation_faithfulness",
             section_title=section_result.section_title,
+            mean_score=mean_score,
+            summary=score_summary,
         )
 
     verdicts: list[CitationVerdict] = []
@@ -144,8 +147,7 @@ async def run_citation_faithfulness_probe(
         verdicts.extend(judged)
 
     # Aggregate
-    total = len(verdicts)
-    mean_score = sum(v.score for v in verdicts) / total if total else 0.0
+    mean_score, score_summary = aggregate_probe_scores(verdicts)
 
     return ProbeResult(
         probe_name="citation_faithfulness",
@@ -153,13 +155,13 @@ async def run_citation_faithfulness_probe(
         verdicts=verdicts,
         mean_score=mean_score,
         summary={
+            **score_summary,
             "num_supported": sum(1 for v in verdicts if v.verdict == "SUPPORTED"),
             "num_partially_supported": sum(
                 1 for v in verdicts if v.verdict == "PARTIALLY_SUPPORTED"
             ),
             "num_not_supported": sum(
-                1 for v in verdicts if v.verdict in ("NOT_SUPPORTED", "PARSE_ERROR")
+                1 for v in verdicts if v.verdict == "NOT_SUPPORTED"
             ),
-            "num_citations_checked": total,
         },
     )

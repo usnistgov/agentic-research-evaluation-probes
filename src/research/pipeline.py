@@ -37,6 +37,7 @@ from research.synthesis_agent import (
 from research.tools import format_all_evidence, format_outline_md
 from models import SectionResult
 from probes import run_probes
+from probes._reporting import format_probe_result_for_console
 
 
 def _validate_openai_config(client: AsyncOpenAI) -> None:
@@ -269,9 +270,9 @@ async def run_research_pipeline(
         if verbose:
             print(f"    Probe results for section '{section_result.section_title}':")
             for probe_name, probe_result in section_result.probe_results.items():
-                checked = probe_result.get("summary", {}).get("num_citations_checked", 0)
-                mean_score = probe_result.get("mean_score", 0.0)
-                print(f"      Probe: {checked} citations checked. mean {probe_name}={mean_score:.2f}")
+                print(
+                    f"      {format_probe_result_for_console(probe_name, probe_result)}"
+                )
         await emit("probe_complete", "probes", {"section_title": section_plan.section_title, "results": section_result.probe_results})
         # ================================================
 
@@ -375,5 +376,3 @@ def _dump_context(context: ResearchContext, filename: str) -> None:
         json.dump(payload, f, indent=2)
 
     print(f"[pipeline] Context snapshot written to {out_path}")
-
-

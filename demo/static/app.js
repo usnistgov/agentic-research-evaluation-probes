@@ -85,7 +85,17 @@ function dispatch(event) {
       break;
 
     case "probe_metric_complete":
-      completeProbeMetric(data.section_title, data.probe_name, data.mean_score, data.first_failure);
+      completeProbeMetric(
+        data.section_title,
+        data.probe_name,
+        data.mean_score,
+        data.first_failure,
+        data.first_operational_error,
+        data.num_citations_checked,
+        data.num_citations_scored,
+        data.num_parse_error,
+        data.score_status,
+      );
       scrollProbesColumn(data.section_title, data.probe_name);
       break;
 
@@ -280,7 +290,13 @@ function _findProbeMetric(sectionTitle, probeName) {
 function activateProbeMetric(sectionTitle, probeName, totalCitations) {
   const el = _findProbeMetric(sectionTitle, probeName);
   if (!el) return;
-  el.classList.remove("pending", "completed");
+  el.classList.remove(
+    "pending",
+    "completed",
+    "partial",
+    "unavailable",
+    "not-applicable",
+  );
   el.classList.add("active");
 
   const countEl = el.querySelector(".probe-metric-count");
@@ -293,27 +309,61 @@ function updateProbeMetricProgress(sectionTitle, probeName, completed, total) {
   // No-op: progress bar removed in favor of failure display
 }
 
-function completeProbeMetric(sectionTitle, probeName, score, firstFailure) {
+function completeProbeMetric(
+  sectionTitle,
+  probeName,
+  score,
+  firstFailure,
+  firstOperationalError,
+  checked,
+  scored,
+  parseErrors,
+  scoreStatus,
+) {
   const el = _findProbeMetric(sectionTitle, probeName);
   if (!el) return;
-  el.classList.remove("pending", "active");
-  el.classList.add("completed");
+  const presentation = probeMetricPresentation(
+    scoreStatus,
+    checked,
+    scored,
+    parseErrors,
+  );
+  el.classList.remove(
+    "pending",
+    "active",
+    "completed",
+    "partial",
+    "unavailable",
+    "not-applicable",
+  );
+  el.classList.add(presentation.className);
+
+  const countEl = el.querySelector(".probe-metric-count");
+  if (countEl) {
+    countEl.textContent = presentation.countText;
+  }
 
   const scoreEl = el.querySelector(".probe-metric-score");
-  if (scoreEl && score != null) {
+  if (scoreEl && !presentation.showScore) {
+    scoreEl.textContent = "—";
+    scoreEl.style.color = "#8b949e";
+  } else if (scoreEl && score != null) {
     scoreEl.textContent = score.toFixed(2);
     scoreEl.style.color = score >= 0.7 ? "#3fb950" : score >= 0.4 ? "#d29922" : "#f85149";
   }
 
-  // Show first failure verdict and rationale
+  // Show substantive failures and operational judge errors separately.
   const progEl = el.querySelector(".probe-metric-progress");
   if (progEl) {
+    const details = [];
     if (firstFailure) {
       const verdictColor = firstFailure.score >= 0.7 ? "#d29922" : firstFailure.score >= 0.4 ? "#d29922" : "#f85149";
-      progEl.innerHTML = `<div class="probe-failure-detail"><span class="probe-failure-verdict" style="color:${verdictColor}">${escHtml(firstFailure.verdict)}</span><span class="probe-failure-rationale">${escHtml(firstFailure.rationale)}</span></div>`;
-    } else {
-      progEl.innerHTML = "";
+      details.push(`<div class="probe-failure-detail"><span class="probe-failure-verdict" style="color:${verdictColor}">${escHtml(firstFailure.verdict)}</span><span class="probe-failure-rationale">${escHtml(firstFailure.rationale)}</span></div>`);
     }
+    if (firstOperationalError) {
+      details.push(`<div class="probe-operational-detail"><span class="probe-failure-verdict">Judge error</span><span class="probe-failure-rationale">${escHtml(firstOperationalError.rationale)}</span></div>`);
+    }
+    progEl.innerHTML = details.join("");
   }
 }
 
