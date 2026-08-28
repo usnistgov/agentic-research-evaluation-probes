@@ -463,6 +463,21 @@ header .subtitle { font-size: 0.85rem; color: #8b949e; margin-top: 4px; }
   border-color: #3fb950;
 }
 
+.probe-metric.partial {
+  opacity: 1;
+  border-color: #d29922;
+}
+
+.probe-metric.unavailable {
+  opacity: 1;
+  border-color: #f85149;
+}
+
+.probe-metric.not-applicable {
+  opacity: 0.75;
+  border-color: #484f58;
+}
+
 .probe-metric-header {
   display: flex;
   align-items: center;
@@ -489,6 +504,18 @@ header .subtitle { font-size: 0.85rem; color: #8b949e; margin-top: 4px; }
   background: #238636;
 }
 
+.probe-metric.partial .probe-metric-icon {
+  background: #9e6a03;
+}
+
+.probe-metric.unavailable .probe-metric-icon {
+  background: #da3633;
+}
+
+.probe-metric.not-applicable .probe-metric-icon {
+  background: #484f58;
+}
+
 .probe-metric-name {
   flex: 1;
   color: #8b949e;
@@ -496,6 +523,9 @@ header .subtitle { font-size: 0.85rem; color: #8b949e; margin-top: 4px; }
 }
 .probe-metric.active .probe-metric-name { color: #d29922; }
 .probe-metric.completed .probe-metric-name { color: #c9d1d9; }
+.probe-metric.partial .probe-metric-name { color: #d29922; }
+.probe-metric.unavailable .probe-metric-name { color: #f85149; }
+.probe-metric.not-applicable .probe-metric-name { color: #8b949e; }
 
 .probe-metric-progress {
   /* Container for failure detail, shown after probe completes */
@@ -523,6 +553,17 @@ header .subtitle { font-size: 0.85rem; color: #8b949e; margin-top: 4px; }
   background: #161b22;
   border-left: 3px solid #f85149;
   border-radius: 0 4px 4px 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.probe-operational-detail {
+  margin-top: 4px;
+  padding: 5px 8px;
+  background: #161b22;
+  border-left: 3px solid #d29922;
+  border-radius: 0 4px 4px 0;
+  color: #d29922;
   font-size: 0.72rem;
   line-height: 1.4;
 }
